@@ -761,6 +761,12 @@ function waLoadConfig() {
         RDP_DESKTOP_SCALE="inherit"
     fi
 
+    # An empty domain makes FreeRDP try Kerberos against the system default realm
+    # (e.g. the stock ATHENA.MIT.EDU in /etc/krb5.conf), which can stall the
+    # connection for minutes. '.' means the local Windows account and falls back
+    # to NTLM immediately. See winapps-org/winapps#995.
+    RDP_DOMAIN="${RDP_DOMAIN:-.}"
+
     # Resolve RemoteApp and full-desktop scale settings.
     waFixScale
     # Update when $REMOVABLE_MEDIA is null
@@ -1107,6 +1113,7 @@ function waRunCommand() {
         dprint "WINDOWS"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_DESKTOP_SCALE" \
             /scale-device:"$RDP_DESKTOP_DEVICE_SCALE" \
@@ -1130,6 +1137,7 @@ function waRunCommand() {
         dprint "MANUAL: ${2}"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_SCALE" \
             /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1151,6 +1159,7 @@ function waRunCommand() {
         dprint "UPDATE"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_SCALE" \
             /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1173,6 +1182,7 @@ function waRunCommand() {
         dprint "UPDATE"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_SCALE" \
             /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1195,6 +1205,7 @@ function waRunCommand() {
         dprint "UPDATE"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_SCALE" \
             /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1217,6 +1228,7 @@ function waRunCommand() {
         dprint "UPDATE"
         "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
             /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
             /p:$RDP_PASS \
             /scale-desktop:"$RDP_SCALE" \
             /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1259,6 +1271,7 @@ function waRunCommand() {
             dprint "LAUNCHING OFFICE APP: $FULL_NAME"
             "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
                 /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
                 /p:$RDP_PASS \
                 /scale-desktop:"$RDP_SCALE" \
                 /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1281,6 +1294,11 @@ function waRunCommand() {
             dprint "FILE_DIR: ${FILE_DIR}"    
             FILE_DIRS+=("$FILE_DIR") # Add directory to array
 
+            # Resolve relative file paths to absolute before Windows path conversion.
+            # Relative paths fall through the sed substitution unconverted.
+            # See winapps-org/winapps#968.
+            [ "${2#/}" = "${2}" ] && set -- "${1}" "$(pwd)/${2}"
+
             # Convert path from UNIX to Windows style.
             FILE_PATH="$(echo "$2" | sed \
                 -e 's|^'"${HOME}"'|\\\\tsclient\\home|' \
@@ -1292,6 +1310,7 @@ function waRunCommand() {
             dprint "LAUNCHING OFFICE APP WITH FILE: $FULL_NAME"
             "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
                 /u:$RDP_USER \
+                /d:"$RDP_DOMAIN" \
                 /p:$RDP_PASS \
                 /scale-desktop:"$RDP_SCALE" \
                 /scale-device:"$RDP_DEVICE_SCALE" \
@@ -1486,6 +1505,7 @@ EOF
     log="$LINOFFICE_DATA_DIR/oem-refresh.log"
     "${LINOFFICE_FREERDP_WRAP[@]}" "${FREERDP_COMMAND[@]}" \
         /u:"$RDP_USER" \
+        /d:"$RDP_DOMAIN" \
         /p:"$RDP_PASS" \
         /cert:ignore \
         +home-drive \
