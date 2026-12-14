@@ -152,8 +152,8 @@ modules:
       - test -x ${FLATPAK_DEST}/bin/sdl-freerdp3
     sources:
       - type: archive
-        url: https://github.com/FreeRDP/FreeRDP/releases/download/3.34.1/freerdp-3.34.1.tar.gz
-        sha256: 2f20a4936ee0b996e99f9c4dbedc1aabc5c780552b12a3932871a1e343211c59
+        url: https://github.com/FreeRDP/FreeRDP/releases/download/3.34.2/freerdp-3.34.2.tar.gz
+        sha256: 190007b45a08cccc9a46cd1f792e7e67680a2c545398a3a9a3e99b142e64ba94
         x-checker-data:
             type: github
             repo: FreeRDP/FreeRDP
