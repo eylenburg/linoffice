@@ -63,9 +63,13 @@
     <content_attribute id="money-gambling">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="3.34.2" date="2026-12-07">
+      <url type="details">https://github.com/FreeRDP/FreeRDP/releases/tag/3.34.2</url>
+      <description></description>
+    </release>
     <release version="3.34.1" date="2026-12-01">
       <url type="details">https://github.com/FreeRDP/FreeRDP/releases/tag/3.34.1</url>
-      <description></description>
+      <description/>
     </release>
     <release version="3.2.1" date="2026-11-30"/>
     <release version="3.2.0" date="2026-11-27"/>
