@@ -17,6 +17,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # The checker looks beside the yaml for {app-id}.metainfo.xml and, with
+      # no is-main-source, treats the last archive (FreeRDP) as the app. Keep
+      # AppStream metadata in .flatpak/linoffice.metainfo.xml so dependency
+      # bumps do not get a <release> entry.
       - uses: docker://ghcr.io/flathub-infra/flatpak-external-data-checker:latest
         env:
           GIT_AUTHOR_NAME: github-actions[bot]

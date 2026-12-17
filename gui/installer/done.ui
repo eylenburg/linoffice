@@ -10,6 +10,9 @@
 You should now find the Microsoft Office components as well as the LinOffice application launcher in your menu.
        </string>
      </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
      <property name="alignment">
       <set>Qt::AlignCenter</set>
      </property>

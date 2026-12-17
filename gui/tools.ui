@@ -158,6 +158,9 @@
        </item>
        <item>
         <widget class="QLabel" name="label_4">
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
          <property name="text">
           <string>(note: will only run if installed by user)</string>
          </property>

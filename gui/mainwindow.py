@@ -14,6 +14,7 @@ _LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'lib'))
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 import paths as linoffice_paths
+import i18n
 
 LINOFFICE_SCRIPT = str(linoffice_paths.LINOFFICE_SCRIPT)
 SETUP_SCRIPT = str(linoffice_paths.SETUP_SCRIPT)
@@ -28,8 +29,9 @@ INTERNET_STATE_FILE = str(linoffice_paths.DATA_DIR / 'internet')
 
 LINOFFICE_CONF_FILE = str(linoffice_paths.CONF_FILE)
 
-# Shown for RDP_DESKTOP_SCALE="inherit" and for older configs that omit the key.
-SCALE_INHERIT_LABEL = "Same as display scaling"
+# Token for RDP_DESKTOP_SCALE="inherit" and for older configs that omit the key.
+SCALE_INHERIT_TOKEN = "inherit"
+NO_CHANGE_TOKEN = ""
 
 def _conf_assignment_value(content, key):
     """Return the first assignment of key, or None when the key is absent."""
@@ -71,30 +73,44 @@ def _stored_scale_token(value):
         value = value[:-1].strip()
     return value
 
-def _scale_token_from_label(text):
-    """Map a settings combo label to a config token, or None when it is not a scale."""
-    text = (text or "").strip()
-    if text == SCALE_INHERIT_LABEL:
-        return "inherit"
-    if text.endswith('%'):
-        text = text[:-1].strip()
-    if text.isdigit():
-        return text
-    return None
+def _bind_scale_combo(combo, allow_inherit=False):
+    """Store machine tokens in itemData so translated labels do not break saving."""
+    inherit_label = i18n.tr("Same as display scaling")
+    for index in range(combo.count()):
+        text = (combo.itemText(index) or "").strip()
+        if text.endswith('%') and text[:-1].strip().isdigit():
+            combo.setItemData(index, text[:-1].strip())
+        elif text.isdigit():
+            combo.setItemData(index, text)
+        elif allow_inherit:
+            combo.setItemData(index, SCALE_INHERIT_TOKEN)
+            combo.setItemText(index, inherit_label)
+
+
+def _bind_no_change_combo(combo):
+    """First item is '(no change)'; later items keep their displayed value as data."""
+    label = i18n.tr("(no change)")
+    for index in range(combo.count()):
+        if index == 0:
+            combo.setItemData(index, NO_CHANGE_TOKEN)
+            combo.setItemText(index, label)
+        else:
+            combo.setItemData(index, combo.itemText(index))
+
 
 def _select_scale_combo(combo, value, allow_inherit=False):
     """Select value. A custom integer is added so saving does not replace it with a preset."""
-    if value is None or (allow_inherit and value == "inherit"):
+    if value is None or (allow_inherit and value == SCALE_INHERIT_TOKEN):
         if allow_inherit:
-            index = combo.findText(SCALE_INHERIT_LABEL)
+            index = combo.findData(SCALE_INHERIT_TOKEN)
             if index >= 0:
                 combo.setCurrentIndex(index)
         return
-    label = f"{value}%" if value.isdigit() else value
-    index = combo.findText(label)
+    index = combo.findData(value)
     if index < 0:
-        combo.addItem(label)
-        index = combo.findText(label)
+        label = f"{value}%" if value.isdigit() else value
+        combo.addItem(label, value)
+        index = combo.findData(value)
     if index >= 0:
         combo.setCurrentIndex(index)
 
@@ -212,6 +228,8 @@ class MainWindow(QWidget):
         self.load_ui('main.ui')
         self.setWindowTitle(self.ui.windowTitle())
         self.connect_buttons()
+        if hasattr(self.ui, "label"):
+            self.ui.label.setWordWrap(True)
         self.update_container_status()
         # Set up a timer to update container status every 30 seconds
         self.status_timer = QTimer(self)
@@ -226,6 +244,7 @@ class MainWindow(QWidget):
         file.open(QFile.ReadOnly)
         self.ui = loader.load(file, self)
         file.close()
+        i18n.finish_loaded_ui(self, self.ui)
 
     # Connect the buttons to functions
     def connect_buttons(self):
@@ -260,11 +279,11 @@ class MainWindow(QWidget):
             result = subprocess.run(['podman', 'ps', '--filter', 'name=LinOffice', '--format', '{{.Status}}'], capture_output=True, text=True, check=True)
             status = result.stdout.strip()
             if status:
-                status_text = f"Container: running ({status})"
+                status_text = i18n.tr("Container: running ({status})").format(status=status)
             else:
-                status_text = "Container: not running"
+                status_text = i18n.tr("Container: not running")
         except Exception as e:
-            status_text = f"Container: error"
+            status_text = i18n.tr("Container: error")
         self.ui.label.setText(status_text)
 
     def check_and_prompt_container(self):
@@ -273,17 +292,18 @@ class MainWindow(QWidget):
             if not result.stdout.strip():
                 # Container is not running, show dialog
                 dialog = QMessageBox(self)
-                dialog.setWindowTitle("Container Not Running")
-                dialog.setText("The LinOffice container is not running. Would you like to start the container now? Otherwise, starting an Office app may take longer.")
+                dialog.setWindowTitle(i18n.tr("Container Not Running"))
+                dialog.setText(i18n.tr("The LinOffice container is not running. Would you like to start the container now? Otherwise, starting an Office app may take longer."))
                 dialog.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
                 dialog.setDefaultButton(QMessageBox.Yes)
+                i18n.label_standard_buttons(dialog)
                 response = dialog.exec()
                 if response == QMessageBox.Yes:
                     # Run linoffice.sh --startcontainer in the background
                     threading.Thread(target=lambda: subprocess.Popen([LINOFFICE_SCRIPT, '--startcontainer'])).start()
         except subprocess.CalledProcessError as e:
             print(f"DEBUG: podman ps error: {e.stderr}")
-            QMessageBox.critical(self, "Error", "Could not check container status.")
+            QMessageBox.critical(self, i18n.tr("Error"), i18n.tr("Could not check container status."))
 
 # Defining secondary windows
 class SettingsWindow(QMainWindow):
@@ -293,6 +313,8 @@ class SettingsWindow(QMainWindow):
         self.setWindowTitle(self.ui.windowTitle())
         self.settings_changed = False
         self._initial_network_checked = None  # Track initial state
+        self._initial_gui_lang = i18n.GUI_LANG_AUTO
+        self._bind_settings_combos()
         self.load_current_settings()
         # Store the initial state after loading
         self._initial_network_checked = self.ui.checkBox_network.isChecked()
@@ -304,6 +326,22 @@ class SettingsWindow(QMainWindow):
         file.open(QFile.ReadOnly)
         self.ui = loader.load(file, self)
         file.close()
+        i18n.finish_loaded_ui(self, self.ui)
+
+    def _bind_settings_combos(self):
+        _bind_scale_combo(self.ui.comboBox_scaling)
+        _bind_scale_combo(self.ui.comboBox_desktop_scaling, allow_inherit=True)
+        _bind_no_change_combo(self.ui.comboBox_date)
+        _bind_no_change_combo(self.ui.comboBox_decimalseparator)
+        self._populate_gui_language_combo()
+
+    def _populate_gui_language_combo(self):
+        combo = self.ui.comboBox_gui_language
+        combo.clear()
+        combo.addItem(i18n.language_display_name(i18n.GUI_LANG_AUTO), i18n.GUI_LANG_AUTO)
+        combo.addItem(i18n.language_display_name(i18n.GUI_LANG_ENGLISH), i18n.GUI_LANG_ENGLISH)
+        for code in i18n.available_language_codes():
+            combo.addItem(i18n.language_display_name(code), code)
 
     def connect_settings_buttons(self):
         # Connect the set language button
@@ -316,6 +354,7 @@ class SettingsWindow(QMainWindow):
         # Connect settings change signals to track modifications
         self.ui.checkBox_suspend.toggled.connect(self.mark_settings_changed)
         self.ui.checkBox_network.toggled.connect(self.mark_settings_changed)  # Track network changes
+        self.ui.comboBox_gui_language.currentIndexChanged.connect(self.mark_settings_changed)
         self.ui.comboBox_scaling.currentTextChanged.connect(self.mark_settings_changed)
         self.ui.comboBox_desktop_scaling.currentTextChanged.connect(self.mark_settings_changed)
         self.ui.comboBox_date.currentTextChanged.connect(self.mark_settings_changed)
@@ -351,6 +390,14 @@ class SettingsWindow(QMainWindow):
                         _stored_scale_token(_conf_assignment_value(content, "RDP_DESKTOP_SCALE")),
                         allow_inherit=True,
                     )
+
+                    gui_lang = _conf_assignment_value(content, "GUI_LANG") or i18n.GUI_LANG_AUTO
+                    gui_index = self.ui.comboBox_gui_language.findData(gui_lang)
+                    if gui_index < 0:
+                        gui_index = self.ui.comboBox_gui_language.findData(i18n.GUI_LANG_AUTO)
+                    if gui_index >= 0:
+                        self.ui.comboBox_gui_language.setCurrentIndex(gui_index)
+                    self._initial_gui_lang = self.ui.comboBox_gui_language.currentData() or i18n.GUI_LANG_AUTO
                     
                     # Load and populate keyboard comboBox
                     self.populate_keyboard_combo()
@@ -380,12 +427,16 @@ class SettingsWindow(QMainWindow):
                 # Set date format
                 date_match = re.search(r'DATE_FORMAT="([^"]*)"', content)
                 if date_match and date_match.group(1):
-                    self.ui.comboBox_date.setCurrentText(date_match.group(1))
+                    date_index = self.ui.comboBox_date.findData(date_match.group(1))
+                    if date_index >= 0:
+                        self.ui.comboBox_date.setCurrentIndex(date_index)
                 
                 # Set decimal separator
                 decimal_match = re.search(r'DECIMAL_SEPARATOR="([^"]*)"', content)
                 if decimal_match and decimal_match.group(1):
-                    self.ui.comboBox_decimalseparator.setCurrentText(decimal_match.group(1))
+                    decimal_index = self.ui.comboBox_decimalseparator.findData(decimal_match.group(1))
+                    if decimal_index >= 0:
+                        self.ui.comboBox_decimalseparator.setCurrentIndex(decimal_index)
                 
                 # Set currency symbol
                 currency_match = re.search(r'CURRENCY_SYMBOL="([^"]*)"', content)
@@ -398,7 +449,7 @@ class SettingsWindow(QMainWindow):
         """Populate the keyboard comboBox with language options from CSV"""
         # Clear existing items except the first "(no change)" option
         self.ui.comboBox_keyboard.clear()
-        self.ui.comboBox_keyboard.addItem("(no change)", "")
+        self.ui.comboBox_keyboard.addItem(i18n.tr("(no change)"), "")
         
         # Load languages from CSV
         languages = load_languages_from_csv()
@@ -414,20 +465,20 @@ class SettingsWindow(QMainWindow):
         try:
             import re
             registry_settings_changed = False
-            scaling_value = _scale_token_from_label(self.ui.comboBox_scaling.currentText())
-            desktop_value = _scale_token_from_label(self.ui.comboBox_desktop_scaling.currentText())
-            if scaling_value is None or not scaling_value.isdigit():
+            scaling_value = self.ui.comboBox_scaling.currentData()
+            desktop_value = self.ui.comboBox_desktop_scaling.currentData()
+            if scaling_value is None or not str(scaling_value).isdigit():
                 QMessageBox.warning(
                     self,
-                    "Display scaling",
-                    "Display scaling must be a whole number from 100 to 500.",
+                    i18n.tr("Display scaling"),
+                    i18n.tr("Display scaling must be a whole number from 100 to 500."),
                 )
                 return False
-            if desktop_value is None or (desktop_value != "inherit" and not desktop_value.isdigit()):
+            if desktop_value is None or (desktop_value != SCALE_INHERIT_TOKEN and not str(desktop_value).isdigit()):
                 QMessageBox.warning(
                     self,
-                    "Windows desktop scaling",
-                    "Windows desktop scaling must be a whole number from 100 to 500, or the same as display scaling.",
+                    i18n.tr("Windows desktop scaling"),
+                    i18n.tr("Windows desktop scaling must be a whole number from 100 to 500, or the same as display scaling."),
                 )
                 return False
             # --- Network checkbox logic ---
@@ -444,6 +495,7 @@ class SettingsWindow(QMainWindow):
             # --- End network checkbox logic ---
             
             # Save linoffice.conf settings
+            gui_lang = self.ui.comboBox_gui_language.currentData() or i18n.GUI_LANG_AUTO
             linoffice_conf_path = LINOFFICE_CONF_FILE
             if os.path.exists(linoffice_conf_path):
                 with open(linoffice_conf_path, 'r') as f:
@@ -457,7 +509,8 @@ class SettingsWindow(QMainWindow):
                 # Update scale settings. Any stored number is replaced, not only 100, 140, and 180.
                 # Leave RDP_DESKTOP_SCALE absent when it was absent and the user kept "same as display scaling".
                 content = _set_conf_assignment(content, "RDP_SCALE", scaling_value)
-                if desktop_value != "inherit" or _conf_assignment_value(content, "RDP_DESKTOP_SCALE") is not None:
+                content = _set_conf_assignment(content, "GUI_LANG", gui_lang)
+                if desktop_value != SCALE_INHERIT_TOKEN or _conf_assignment_value(content, "RDP_DESKTOP_SCALE") is not None:
                     content = _set_conf_assignment(
                         content,
                         "RDP_DESKTOP_SCALE",
@@ -489,13 +542,13 @@ class SettingsWindow(QMainWindow):
             content = original_content
             
             # Update DATE_FORMAT
-            date_value = self.ui.comboBox_date.currentText()
-            if date_value != "(no change)":
+            date_value = self.ui.comboBox_date.currentData()
+            if date_value:
                 content = re.sub(r'DATE_FORMAT="[^"]*"', f'DATE_FORMAT="{date_value}"', content)
             
             # Update DECIMAL_SEPARATOR
-            decimal_value = self.ui.comboBox_decimalseparator.currentText()
-            if decimal_value != "(no change)":
+            decimal_value = self.ui.comboBox_decimalseparator.currentData()
+            if decimal_value:
                 content = re.sub(r'DECIMAL_SEPARATOR="[^"]*"', f'DECIMAL_SEPARATOR="{decimal_value}"', content)
             
             # Update CURRENCY_SYMBOL
@@ -515,21 +568,40 @@ class SettingsWindow(QMainWindow):
                 try:
                     subprocess.Popen([LINOFFICE_SCRIPT, 'registry_override'])
                 except FileNotFoundError:
-                    QMessageBox.warning(self, 'Warning', 'LinOffice script not found or not executable')
+                    QMessageBox.warning(self, i18n.tr('Warning'), i18n.tr('LinOffice script not found or not executable'))
             
             self.settings_changed = False
+            language_changed = gui_lang != getattr(self, '_initial_gui_lang', i18n.GUI_LANG_AUTO)
             self.close()
+            if language_changed:
+                self._prompt_language_restart()
             return True
             
         except Exception as e:
-            QMessageBox.critical(self, 'Error', f'Failed to save settings: {e}')
+            QMessageBox.critical(self, i18n.tr('Error'), i18n.tr('Failed to save settings: {error}').format(error=e))
             return False
+
+    def _prompt_language_restart(self):
+        reply = i18n.question(
+            self,
+            i18n.tr("LinOffice language"),
+            i18n.tr("Restart LinOffice now to apply the new language?"),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+        if reply != QMessageBox.Yes:
+            return
+        gui_launcher = os.path.join(str(linoffice_paths.PREFIX), "gui", "linoffice.py")
+        subprocess.Popen([sys.executable, gui_launcher])
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
 
     def closeEvent(self, event):
         """Handle window close event with confirmation dialog if settings changed"""
         if self.settings_changed:
-            reply = QMessageBox.question(self, 'Save Changes?',
-                                       'You have unsaved changes. Do you want to save them before closing?',
+            reply = i18n.question(self, i18n.tr('Save Changes?'),
+                                       i18n.tr('You have unsaved changes. Do you want to save them before closing?'),
                                        QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel,
                                        QMessageBox.Save)
             
@@ -559,13 +631,15 @@ class ToolsWindow(QMainWindow):
         file.open(QFile.ReadOnly)
         self.ui = loader.load(file, self)
         file.close()
+        i18n.finish_loaded_ui(self, self.ui)
 
     def show_warning_dialog_rdp(self, action):
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Warning")
-        dialog.setText("Warning: Be careful when changing any Windows settings as it might break something.")
+        dialog.setWindowTitle(i18n.tr("Warning"))
+        dialog.setText(i18n.tr("Warning: Be careful when changing any Windows settings as it might break something."))
         dialog.setStandardButtons(QMessageBox.Ok)
         dialog.setIcon(QMessageBox.Information)
+        i18n.label_standard_buttons(dialog)
         
         # Execute the action only if OK is clicked
         if dialog.exec() == QMessageBox.Ok:
@@ -573,10 +647,11 @@ class ToolsWindow(QMainWindow):
 
     def show_warning_dialog_vnc(self, action):
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Warning")
-        dialog.setText("Warning: Be careful when changing any Windows settings as it might break something.\n\nNote: The VNC connection does not have clipboard sharing or /home folder sharing.\n\nThe password to log in is 'MyWindowsPassword'. Please sign out at the end (Start > MyWindowsUser > Sign out) as RDP connections might be blocked otherwise.")
+        dialog.setWindowTitle(i18n.tr("Warning"))
+        dialog.setText(i18n.tr("Warning: Be careful when changing any Windows settings as it might break something.\n\nNote: The VNC connection does not have clipboard sharing or /home folder sharing.\n\nThe password to log in is 'MyWindowsPassword'. Please sign out at the end (Start > MyWindowsUser > Sign out) as RDP connections might be blocked otherwise."))
         dialog.setStandardButtons(QMessageBox.Ok)
         dialog.setIcon(QMessageBox.Information)
+        i18n.label_standard_buttons(dialog)
         
         # Execute the action only if OK is clicked
         if dialog.exec() == QMessageBox.Ok:
@@ -638,17 +713,19 @@ class ToolsWindow(QMainWindow):
             current = _version_in_updater(os.path.join(str(linoffice_paths.PREFIX), "updater.py"))
             latest = _github_main_version()
             if not current:
-                current = "unknown"
+                current = i18n.tr("unknown")
             if latest:
-                latest_line = "Version in the GitHub main branch: %s" % latest
+                latest_line = i18n.tr("Version in the GitHub main branch: {version}").format(version=latest)
             else:
-                latest_line = "Version in the GitHub main branch: unavailable (could not reach GitHub)."
+                latest_line = i18n.tr("Version in the GitHub main branch: unavailable (could not reach GitHub).")
             QMessageBox.information(
                 self,
-                "Update",
-                "This copy of LinOffice is a Flatpak, so it cannot update itself. "
-                "Update it with your software store or with flatpak update.<br><br>"
-                "Installed version: %s<br>%s" % (current, latest_line),
+                i18n.tr("Update"),
+                i18n.tr(
+                    "This copy of LinOffice is a Flatpak, so it cannot update itself. "
+                    "Update it with your software store or with flatpak update.<br><br>"
+                    "Installed version: {current}<br>{latest}"
+                ).format(current=current, latest=latest_line),
             )
             return
 
@@ -657,11 +734,11 @@ class ToolsWindow(QMainWindow):
         updater_script = os.path.join(parent_dir, 'updater.py')
 
         if not os.path.exists(updater_script):
-            QMessageBox.warning(self, "Error", "Updater script not found.")
+            QMessageBox.warning(self, i18n.tr("Error"), i18n.tr("Updater script not found."))
             return
 
         self.output_dialog = QDialog(self)
-        self.output_dialog.setWindowTitle("Updating LinOffice...")
+        self.output_dialog.setWindowTitle(i18n.tr("Updating LinOffice..."))
         self.output_dialog.setMinimumSize(600, 400)
 
         layout = QVBoxLayout()
@@ -671,9 +748,9 @@ class ToolsWindow(QMainWindow):
         layout.addWidget(self.text_edit)
 
         self.button_box = QHBoxLayout()
-        self.yes_button = QPushButton("Yes")
-        self.no_button = QPushButton("No")
-        self.ok_button = QPushButton("OK")
+        self.yes_button = QPushButton(i18n.tr("Yes"))
+        self.no_button = QPushButton(i18n.tr("No"))
+        self.ok_button = QPushButton(i18n.tr("OK"))
         self.ok_button.setVisible(False)
 
         self.button_box.addWidget(self.yes_button)
@@ -718,7 +795,7 @@ class ToolsWindow(QMainWindow):
         
         # Check if process started successfully
         if not self.process.waitForStarted(3000):
-            self.text_edit.append("Failed to start updater process")
+            self.text_edit.append(i18n.tr("Failed to start updater process"))
             self.ok_button.setVisible(True)
 
     def _handle_started(self):
@@ -769,12 +846,12 @@ class ToolsWindow(QMainWindow):
         if data:
             text = bytes(data).decode('utf-8', errors='replace')
             if text.strip():
-                self.text_edit.append(f"ERROR: {text.strip()}")
+                self.text_edit.append(i18n.tr("ERROR: {error}").format(error=text.strip()))
                 self._scroll_to_bottom()
 
     def _handle_finished(self, exit_code, exit_status):
         """Handle process completion"""
-        self.text_edit.append(f"\nUpdater finished")
+        self.text_edit.append("\n" + i18n.tr("Updater finished"))
         self.yes_button.setVisible(False)
         self.no_button.setVisible(False)
         self.ok_button.setVisible(True)
@@ -788,15 +865,15 @@ class ToolsWindow(QMainWindow):
     def _handle_error(self, error):
         """Handle process errors"""
         error_messages = {
-            QProcess.FailedToStart: "Failed to start the updater process",
-            QProcess.Crashed: "Updater process crashed",
-            QProcess.Timedout: "Updater process timed out",
-            QProcess.WriteError: "Write error to updater process",
-            QProcess.ReadError: "Read error from updater process", 
-            QProcess.UnknownError: "Unknown error with updater process"
+            QProcess.FailedToStart: i18n.tr("Failed to start the updater process"),
+            QProcess.Crashed: i18n.tr("Updater process crashed"),
+            QProcess.Timedout: i18n.tr("Updater process timed out"),
+            QProcess.WriteError: i18n.tr("Write error to updater process"),
+            QProcess.ReadError: i18n.tr("Read error from updater process"),
+            QProcess.UnknownError: i18n.tr("Unknown error with updater process")
         }
         
-        error_msg = error_messages.get(error, f"Unknown error: {error}")
+        error_msg = error_messages.get(error, i18n.tr("Unknown error: {error}").format(error=error))
         self.text_edit.append(error_msg)
         self.ok_button.setVisible(True)
         self._scroll_to_bottom()
@@ -813,7 +890,7 @@ class ToolsWindow(QMainWindow):
             return
             
         if not self.process or self.process.state() != QProcess.Running:
-            self.text_edit.append("Process is not running")
+            self.text_edit.append(i18n.tr("Process is not running"))
             return
         
         try:
@@ -829,7 +906,7 @@ class ToolsWindow(QMainWindow):
             self._scroll_to_bottom()
             
         except Exception as e:
-            self.text_edit.append(f"Error sending response: {e}")
+            self.text_edit.append(i18n.tr("Error sending response: {error}").format(error=e))
             self._scroll_to_bottom()
 
     def _close_updater_dialog(self):
@@ -859,8 +936,8 @@ class ToolsWindow(QMainWindow):
 
 def _copy_uninstall_command(command, button):
     QApplication.clipboard().setText(command)
-    button.setText("Copied")
-    QTimer.singleShot(1500, button, lambda: button.setText("Copy"))
+    button.setText(i18n.tr("Copied"))
+    QTimer.singleShot(1500, button, lambda: button.setText(i18n.tr("Copy")))
 
 
 def _uninstall_command_row(dialog, command, code_font):
@@ -891,9 +968,9 @@ def _uninstall_command_row(dialog, command, code_font):
     )
     row.addWidget(code, 1)
 
-    copy_btn = QPushButton("Copy")
+    copy_btn = QPushButton(i18n.tr("Copy"))
     copy_btn.setIcon(QIcon.fromTheme("edit-copy"))
-    copy_btn.setToolTip("Copy this command")
+    copy_btn.setToolTip(i18n.tr("Copy this command"))
     copy_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
     copy_btn.clicked.connect(
         lambda checked=False, cmd=command, btn=copy_btn: _copy_uninstall_command(cmd, btn)
@@ -904,7 +981,7 @@ def _uninstall_command_row(dialog, command, code_font):
 
 def show_flatpak_uninstall_dialog(parent):
     dialog = QDialog(parent)
-    dialog.setWindowTitle("Uninstall")
+    dialog.setWindowTitle(i18n.tr("Uninstall"))
 
     root = QVBoxLayout(dialog)
     root.setContentsMargins(18, 16, 18, 12)
@@ -923,8 +1000,10 @@ def show_flatpak_uninstall_dialog(parent):
     header.addWidget(icon_label)
 
     intro = QLabel(
-        "This copy of LinOffice is a Flatpak, so it cannot uninstall itself. "
-        "Run the command for what you want to delete."
+        i18n.tr(
+            "This copy of LinOffice is a Flatpak, so it cannot uninstall itself. "
+            "Run the command for what you want to delete."
+        )
     )
     intro.setWordWrap(True)
     intro.setAlignment(Qt.AlignTop)
@@ -934,18 +1013,20 @@ def show_flatpak_uninstall_dialog(parent):
     code_font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
     sections = (
         (
-            "If you want to delete the application, run:",
+            i18n.tr("If you want to delete the application, run:"),
             "flatpak uninstall io.github.eylenburg.LinOffice",
-            "This deletes the Flatpak only. The container and the Windows virtual machine stay.",
+            i18n.tr("This deletes the Flatpak only. The container and the Windows virtual machine stay."),
         ),
         (
-            "If you want to delete the container, run:",
+            i18n.tr("If you want to delete the container, run:"),
             "podman rm -f LinOffice",
-            "This deletes the Podman container named LinOffice. "
-            "The Windows virtual machine stays in the linoffice_data volume.",
+            i18n.tr(
+                "This deletes the Podman container named LinOffice. "
+                "The Windows virtual machine stays in the linoffice_data volume."
+            ),
         ),
         (
-            "If you want to delete the container and its data (the whole Windows virtual machine), run:",
+            i18n.tr("If you want to delete the container and its data (the whole Windows virtual machine), run:"),
             "podman rm -f LinOffice && podman volume rm linoffice_data",
             None,
         ),
@@ -997,6 +1078,7 @@ class TroubleshootingWindow(QMainWindow):
         file.open(QFile.ReadOnly)
         self.ui = loader.load(file, self)
         file.close()
+        i18n.finish_loaded_ui(self, self.ui)
 
     # Connect buttons in troubleshooting window with LinOffice script
     def connect_troubleshooting_buttons(self):
@@ -1010,15 +1092,19 @@ class TroubleshootingWindow(QMainWindow):
         self.ui.pushButton_healthcheck.clicked.connect(self.run_healthcheck)
         if os.environ.get("FLATPAK_ID"):
             self.ui.pushButton_desktopfiles.setToolTip(
-                "This Flatpak already includes the Office and LinOffice launchers. "
-                "They are exported to the application menu."
+                i18n.tr(
+                    "This Flatpak already includes the Office and LinOffice launchers. "
+                    "They are exported to the application menu."
+                )
             )
             self.ui.pushButton_healthcheck.setToolTip(
-                "Checks host Podman, the programs included in this Flatpak, and the Windows container."
+                i18n.tr("Checks host Podman, the programs included in this Flatpak, and the Windows container.")
             )
             self.ui.pushButton_uninstall.setToolTip(
-                "This Flatpak is removed with your software store or with flatpak uninstall. "
-                "That does not delete the Windows virtual machine."
+                i18n.tr(
+                    "This Flatpak is removed with your software store or with flatpak uninstall. "
+                    "That does not delete the Windows virtual machine."
+                )
             )
         # Connect FreeRDP options
         self.ui.checkBox_multimon.toggled.connect(self._on_multimon_toggled)
@@ -1109,16 +1195,18 @@ class TroubleshootingWindow(QMainWindow):
         # Read the first line of output and show in QMessageBox
         output_line = process.stdout.readline()
         process.wait()
-        QMessageBox.information(self.ui, "Lock file cleanup", output_line.strip(), QMessageBox.Ok)
+        QMessageBox.information(self.ui, i18n.tr("Lock file cleanup"), output_line.strip(), QMessageBox.Ok)
 
     def run_setup_desktop(self):
         if os.environ.get("FLATPAK_ID"):
             QMessageBox.information(
                 self,
-                "App launchers",
-                "This Flatpak already includes the LinOffice and Office launchers. "
-                "They appear in the application menu after the Flatpak is installed. "
-                "There are no .desktop files to recreate.",
+                i18n.tr("App launchers"),
+                i18n.tr(
+                    "This Flatpak already includes the LinOffice and Office launchers. "
+                    "They appear in the application menu after the Flatpak is installed. "
+                    "There are no .desktop files to recreate."
+                ),
             )
             return
         # Start the subprocess and capture the output
@@ -1133,7 +1221,7 @@ class TroubleshootingWindow(QMainWindow):
         process.wait()
         last_output_line = output_lines[-1].strip()
         clean_output_line = strip_ansi_codes(last_output_line)
-        QMessageBox.information(self.ui, "Recreate app launchers", clean_output_line, QMessageBox.Ok)
+        QMessageBox.information(self.ui, i18n.tr("Recreate app launchers"), clean_output_line, QMessageBox.Ok)
 
     def run_reset(self):
         subprocess.Popen([LINOFFICE_SCRIPT, 'reset'])
@@ -1154,8 +1242,8 @@ class TroubleshootingWindow(QMainWindow):
         if os.environ.get("FLATPAK_ID"):
             show_flatpak_uninstall_dialog(self)
             return
-        reply = QMessageBox.question(self, 'Confirm Uninstall',
-                                     'Are you sure you want to uninstall LinOffice?',
+        reply = i18n.question(self, i18n.tr('Confirm Uninstall'),
+                                     i18n.tr('Are you sure you want to uninstall LinOffice?'),
                                      QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
         if reply == QMessageBox.Yes:
             # Try to open in a new terminal window (x-terminal-emulator, gnome-terminal, konsole)
@@ -1179,13 +1267,13 @@ class TroubleshootingWindow(QMainWindow):
             if not started:
                 QMessageBox.warning(
                     self,
-                    "Uninstall",
-                    "Could not find a terminal program. Run uninstall.sh from a terminal instead.",
+                    i18n.tr("Uninstall"),
+                    i18n.tr("Could not find a terminal program. Run uninstall.sh from a terminal instead."),
                 )
 
     def run_healthcheck(self):
-        reply = QMessageBox.question(self, 'Confirm Healthcheck',
-                                     'Do you want to run a health check? This will run a few tests to see if your system is set up correctly.',
+        reply = i18n.question(self, i18n.tr('Confirm Healthcheck'),
+                                     i18n.tr('Do you want to run a health check? This will run a few tests to see if your system is set up correctly.'),
                                      QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
         if reply != QMessageBox.Yes:
             return
@@ -1213,20 +1301,20 @@ class TroubleshootingWindow(QMainWindow):
         if not started:
             QMessageBox.warning(
                 self,
-                "Health check",
-                "Could not find a terminal program. Run setup.sh --healthcheck from a terminal instead.",
+                i18n.tr("Health check"),
+                i18n.tr("Could not find a terminal program. Run setup.sh --healthcheck from a terminal instead."),
             )
 
     def _run_healthcheck_in_window(self):
         dialog = QDialog(self)
-        dialog.setWindowTitle("Health check")
+        dialog.setWindowTitle(i18n.tr("Health check"))
         dialog.setMinimumSize(640, 420)
         layout = QVBoxLayout(dialog)
         text = QTextEdit()
         text.setReadOnly(True)
-        text.setPlainText("Running health check...\n")
+        text.setPlainText(i18n.tr("Running health check...") + "\n")
         layout.addWidget(text)
-        close_btn = QPushButton("Close")
+        close_btn = QPushButton(i18n.tr("Close"))
         close_btn.setEnabled(False)
         layout.addWidget(close_btn)
         close_btn.clicked.connect(dialog.accept)
@@ -1245,7 +1333,7 @@ class TroubleshootingWindow(QMainWindow):
 
         def finished():
             append_output()
-            text.append("\nHealth check finished.")
+            text.append("\n" + i18n.tr("Health check finished."))
             close_btn.setEnabled(True)
 
         process.readyReadStandardOutput.connect(append_output)
@@ -1255,6 +1343,7 @@ class TroubleshootingWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    i18n.install_translators(app)
     widget = MainWindow()
     widget.show()
     sys.exit(app.exec())

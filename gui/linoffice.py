@@ -9,6 +9,7 @@ _LIB_DIR = Path(__file__).resolve().parents[1] / "lib"
 if str(_LIB_DIR) not in sys.path:
     sys.path.insert(0, str(_LIB_DIR))
 from paths import read_data_path
+import i18n
 
 def container_exists(container_name="LinOffice"):
     try:
@@ -42,10 +43,12 @@ def ask_user(message):
     msg_box = QMessageBox()
     msg_box.setText(message)
     msg_box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+    i18n.label_standard_buttons(msg_box)
     return msg_box.exec() == QMessageBox.Yes
 
 def main():
     app = QApplication(sys.argv)
+    i18n.install_translators(app)
 
     base_dir = os.path.dirname(os.path.abspath(__file__))
     mainwindow_path = os.path.join(base_dir, "mainwindow.py")
@@ -59,13 +62,13 @@ def main():
         if success:
             start_script(mainwindow_path)
         else:
-            if ask_user("Setup might be incomplete.\nDo you want to open the installer again?"):
+            if ask_user(i18n.tr("Setup might be incomplete.\nDo you want to open the installer again?")):
                 start_script(installer_path, working_dir=os.path.dirname(installer_path))
             else:
                 start_script(mainwindow_path)
     else:
         if success:
-            if ask_user("LinOffice container can't be found.\nIt could have been deleted.\nOpen the installer again?"):
+            if ask_user(i18n.tr("LinOffice container can't be found.\nIt could have been deleted.\nOpen the installer again?")):
                 start_script(installer_path, working_dir=os.path.dirname(installer_path))
             else:
                 start_script(mainwindow_path)

@@ -12,6 +12,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 from lib.paths import SETUP_SCRIPT, read_data_path
+from lib import i18n
 
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QDialog, QLabel,
@@ -79,7 +80,7 @@ class Wizard(QWidget):
         super().__init__()
         # UI files are loaded by a relative path.
         os.chdir(os.path.dirname(os.path.abspath(__file__)))
-        self.setWindowTitle("LinOffice Installer")
+        self.setWindowTitle(i18n.tr("LinOffice Installer"))
         self.setMinimumSize(600, 400)
 
         self.stack = QStackedWidget()
@@ -92,12 +93,20 @@ class Wizard(QWidget):
         self.copy_output_button = self.install_page.findChild(QPushButton, "copyOutputButton")
         self.abort_button = _required_child(self.install_page, QPushButton, "abortButton")
 
+        for page, name in (
+            (self.welcome_page, "welcomeLabel"),
+            (self.done_page, "doneLabel"),
+        ):
+            label = page.findChild(QLabel, name)
+            if label is not None:
+                label.setWordWrap(True)
+
         self.stack.addWidget(self.welcome_page)  # index 0
         self.stack.addWidget(self.install_page)  # index 1
         self.stack.addWidget(self.done_page)     # index 2
 
-        self.back_btn = QPushButton("Back")
-        self.next_btn = QPushButton("Next")
+        self.back_btn = QPushButton(i18n.tr("Back"))
+        self.next_btn = QPushButton(i18n.tr("Next"))
 
         self.back_btn.setEnabled(False)
         self.back_btn.clicked.connect(self.prev_page)
@@ -134,38 +143,45 @@ class Wizard(QWidget):
             return
         label = self.welcome_page.findChild(QLabel, "welcomeLabel")
         if label is not None:
+            label.setWordWrap(True)
             label.setText(
-                "Welcome to LinOffice!\n"
-                "LinOffice is a Microsoft Office launcher for Linux.\n"
-                "\n"
-                "Requirements:\n"
-                "1. Fast Internet connection (as you will need to download several GB from Microsoft)\n"
-                "2. Modern hardware (at least 8 GB RAM, 64 GB free storage, >4 CPU cores, virtualization support)\n"
-                "3. Podman is installed on the host. FreeRDP and podman-compose are included in this Flatpak.\n"
-                "\n"
-                "Click on Next to install Microsoft Office.\n"
+                i18n.tr(
+                    "Welcome to LinOffice!\n"
+                    "LinOffice is a Microsoft Office launcher for Linux.\n"
+                    "\n"
+                    "Requirements:\n"
+                    "1. Fast Internet connection (as you will need to download several GB from Microsoft)\n"
+                    "2. Modern hardware (at least 8 GB RAM, 64 GB free storage, >4 CPU cores, virtualization support)\n"
+                    "3. Podman is installed on the host. FreeRDP and podman-compose are included in this Flatpak.\n"
+                    "\n"
+                    "Click on Next to install Microsoft Office.\n"
+                )
             )
         podman_ok, detail = self._host_podman_status()
         if podman_ok:
             QMessageBox.information(
                 self,
-                "Podman",
-                "This Flatpak needs Podman on the host computer. "
-                "FreeRDP and podman-compose are already included.\n\n"
-                "Podman is installed (%s)." % detail,
+                i18n.tr("Podman"),
+                i18n.tr(
+                    "This Flatpak needs Podman on the host computer. "
+                    "FreeRDP and podman-compose are already included.\n\n"
+                    "Podman is installed ({detail})."
+                ).format(detail=detail),
             )
             return
         QMessageBox.information(
             self,
-            "Podman is required",
-            "This Flatpak needs Podman on the host computer. "
-            "FreeRDP and podman-compose are already included.\n\n"
-            "%s\n\n"
-            "Ubuntu/Debian: sudo apt update && sudo apt install podman\n"
-            "Fedora/RHEL: sudo dnf install podman\n"
-            "openSUSE: sudo zypper install podman\n"
-            "Arch Linux: sudo pacman -S podman\n\n"
-            "More options: https://podman.io/getting-started/installation" % detail,
+            i18n.tr("Podman is required"),
+            i18n.tr(
+                "This Flatpak needs Podman on the host computer. "
+                "FreeRDP and podman-compose are already included.\n\n"
+                "{detail}\n\n"
+                "Ubuntu/Debian: sudo apt update && sudo apt install podman\n"
+                "Fedora/RHEL: sudo dnf install podman\n"
+                "openSUSE: sudo zypper install podman\n"
+                "Arch Linux: sudo pacman -S podman\n\n"
+                "More options: https://podman.io/getting-started/installation"
+            ).format(detail=detail),
         )
 
     def _host_podman_status(self) -> tuple[bool, str]:
@@ -177,11 +193,11 @@ class Wizard(QWidget):
                 timeout=20,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return False, "Podman could not be started (%s)." % exc
+            return False, i18n.tr("Podman could not be started ({error}).").format(error=exc)
         if version.returncode != 0:
             message = (version.stderr or version.stdout or "").strip()
             if not message:
-                message = "Podman was not found on the host."
+                message = i18n.tr("Podman was not found on the host.")
             return False, message
         version_line = (version.stdout or "").strip().splitlines()
         version_text = version_line[0] if version_line else "podman"
@@ -193,11 +209,11 @@ class Wizard(QWidget):
                 timeout=30,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return False, "%s was found, but 'podman info' did not finish (%s)." % (version_text, exc)
+            return False, i18n.tr("{podman} was found, but 'podman info' did not finish ({error}).").format(podman=version_text, error=exc)
         if info.returncode != 0:
             message = (info.stderr or info.stdout or "").strip().splitlines()
-            extra = message[-1] if message else "podman info failed."
-            return False, "%s was found, but it is not ready: %s" % (version_text, extra)
+            extra = message[-1] if message else i18n.tr("podman info failed.")
+            return False, i18n.tr("{podman} was found, but it is not ready: {detail}").format(podman=version_text, detail=extra)
         return True, version_text
 
     def next_page(self) -> None:
@@ -211,7 +227,7 @@ class Wizard(QWidget):
 
         elif index == 1:  # From install to done
             self.stack.setCurrentIndex(2)
-            self.next_btn.setText("Finish")
+            self.next_btn.setText(i18n.tr("Finish"))
             self.back_btn.setEnabled(False)
 
         elif index == 2:
@@ -223,7 +239,7 @@ class Wizard(QWidget):
         index = self.stack.currentIndex()
         if index > 0:
             self.stack.setCurrentIndex(index - 1)
-            self.next_btn.setText("Next")
+            self.next_btn.setText(i18n.tr("Next"))
         if index - 1 == 0:
             self.back_btn.setEnabled(False)
 
@@ -329,17 +345,18 @@ class Wizard(QWidget):
 
     def select_iso_source(self) -> None:
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Windows installation source")
-        dialog.setText("Download the Windows version configured in Compose, or use a local ISO?")
-        download = dialog.addButton("Download", QMessageBox.ButtonRole.AcceptRole)
-        local = dialog.addButton("Choose ISO...", QMessageBox.ButtonRole.ActionRole)
+        dialog.setWindowTitle(i18n.tr("Windows installation source"))
+        dialog.setText(i18n.tr("Download the Windows version configured in Compose, or use a local ISO?"))
+        download = dialog.addButton(i18n.tr("Download"), QMessageBox.ButtonRole.AcceptRole)
+        local = dialog.addButton(i18n.tr("Choose ISO..."), QMessageBox.ButtonRole.ActionRole)
         dialog.addButton(QMessageBox.StandardButton.Cancel)
+        i18n.label_standard_buttons(dialog)
         dialog.exec()
         selection = {"mode": "cancel"}
         if dialog.clickedButton() == download:
             selection = {"mode": "download"}
         elif dialog.clickedButton() == local:
-            path, _ = QFileDialog.getOpenFileName(self, "Choose Windows ISO", "", "ISO images (*.iso *.ISO)")
+            path, _ = QFileDialog.getOpenFileName(self, i18n.tr("Choose Windows ISO"), "", i18n.tr("ISO images (*.iso *.ISO)"))
             if path:
                 selection = {"mode": "local", "path": path}
         self.respond_to_prompt((json.dumps(selection) + "\n").encode())
@@ -352,7 +369,7 @@ class Wizard(QWidget):
         self.progress_bar.setValue(100)
 
         if exit_code == 0:
-            self.terminal_output.append("\nInstallation finished.")
+            self.terminal_output.append("\n" + i18n.tr("Installation finished."))
             self.next_btn.setEnabled(True)
             self.abort_button.setEnabled(False)
         else:
@@ -367,13 +384,13 @@ class Wizard(QWidget):
 
     
     def show_failure_dialog(self) -> None:
-        error_text = self.last_error_line or "Unknown error"
+        error_text = self.last_error_line or i18n.tr("Unknown error")
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("Setup failed.")
+        dialog.setWindowTitle(i18n.tr("Setup failed."))
 
         layout = QVBoxLayout(dialog)
-        label = QLabel("<b>Setup failed.</b>")
+        label = QLabel("<b>" + i18n.tr("Setup failed.") + "</b>")
         label_info = QLabel(f"<pre>{error_text}</pre>")
 
         layout.addWidget(label)
@@ -381,9 +398,9 @@ class Wizard(QWidget):
 
         # Buttons
         button_layout = QHBoxLayout()
-        try_again_btn = QPushButton("Try again")
-        show_log_btn = QPushButton("Show log")
-        abort_btn = QPushButton("Exit")
+        try_again_btn = QPushButton(i18n.tr("Try again"))
+        show_log_btn = QPushButton(i18n.tr("Show log"))
+        abort_btn = QPushButton(i18n.tr("Exit"))
 
         button_layout.addWidget(try_again_btn)
         button_layout.addWidget(show_log_btn)
@@ -411,19 +428,19 @@ class Wizard(QWidget):
 
     def show_podman_migrate_dialog(self) -> None:
         dialog = QDialog(self)
-        dialog.setWindowTitle("Podman Storage Driver Migration")
+        dialog.setWindowTitle(i18n.tr("Podman Storage Driver Migration"))
 
         layout = QVBoxLayout(dialog)
-        label = QLabel("""
+        label = QLabel(i18n.tr("""
 <b>All running Podman containers will need to be stopped in order to migrate to the overlay storage driver. <br />
 If you press OK, the command 'podman system migrate' will be run.</b>
-        """)
+        """))
         label.setWordWrap(True)
         layout.addWidget(label)
 
         button_layout = QHBoxLayout()
-        ok_btn = QPushButton("OK")
-        cancel_btn = QPushButton("Cancel")
+        ok_btn = QPushButton(i18n.tr("OK"))
+        cancel_btn = QPushButton(i18n.tr("Cancel"))
         button_layout.addWidget(ok_btn)
         button_layout.addWidget(cancel_btn)
         layout.addLayout(button_layout)
@@ -442,10 +459,10 @@ If you press OK, the command 'podman system migrate' will be run.</b>
     
     def show_vnc_retry_dialog(self) -> None:
         dialog = QDialog(self)
-        dialog.setWindowTitle("RDP Connection Help")
+        dialog.setWindowTitle(i18n.tr("RDP Connection Help"))
 
         layout = QVBoxLayout(dialog)
-        label = QLabel("""
+        label = QLabel(i18n.tr("""
 <b>We couldn't connect to Windows via RDP yet.</b><br><br>
 Let's try a potential fix:
 <ol>
@@ -455,13 +472,13 @@ Let's try a potential fix:
 <li><b>Important:</b> Do <u>not</u> shut down the virtual machine. Only sign out.</li>
 </ol>
 After you've signed out, click <b>Try Again</b>.
-        """)
+        """))
         label.setWordWrap(True)
         layout.addWidget(label)
 
         button_layout = QHBoxLayout()
-        try_again_btn = QPushButton("Try Again")
-        cancel_btn = QPushButton("Cancel")
+        try_again_btn = QPushButton(i18n.tr("Try Again"))
+        cancel_btn = QPushButton(i18n.tr("Cancel"))
         button_layout.addWidget(try_again_btn)
         button_layout.addWidget(cancel_btn)
         layout.addLayout(button_layout)
@@ -486,9 +503,9 @@ After you've signed out, click <b>Try Again</b>.
             self.abort_button.setEnabled(False)
 
         # Always show abort confirmation dialog first
-        reply = QMessageBox.question(
-            self, "Confirm Abort",
-            "Are you sure you want to abort the setup?",
+        reply = i18n.question(
+            self, i18n.tr("Confirm Abort"),
+            i18n.tr("Are you sure you want to abort the setup?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
 
@@ -516,7 +533,7 @@ After you've signed out, click <b>Try Again</b>.
 
         # Ask about removing the container
         if os.environ.get("FLATPAK_ID"):
-            remove_text = (
+            remove_text = i18n.tr(
                 "Do you want to delete the LinOffice container, the Windows virtual machine, "
                 "and the setup files this Flatpak created (compose.yaml, configuration, and setup progress)? "
                 "The next setup will start from scratch. The Flatpak itself stays installed. "
@@ -525,7 +542,7 @@ After you've signed out, click <b>Try Again</b>.
                 "If Windows is already installed and you only wanted to stop this run, choose No."
             )
         else:
-            remove_text = (
+            remove_text = i18n.tr(
                 "Do you want to delete the LinOffice container, the Windows virtual machine, "
                 "and the generated setup files (compose.yaml, configuration, and setup progress)? "
                 "The next setup will start from scratch. The LinOffice program stays installed. "
@@ -535,15 +552,16 @@ After you've signed out, click <b>Try Again</b>.
                 "unless you want that Windows install deleted."
             )
         msg_box = QMessageBox()
-        msg_box.setWindowTitle("Remove Container?")
+        msg_box.setWindowTitle(i18n.tr("Remove Container?"))
         msg_box.setText(remove_text)
         msg_box.setStandardButtons(
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         msg_box.setDefaultButton(QMessageBox.StandardButton.No)
         msg_box.setIcon(QMessageBox.Icon.Warning)
+        i18n.label_standard_buttons(msg_box)
         yes_button = msg_box.button(QMessageBox.StandardButton.Yes)
-        yes_button.setText("Yes, delete")
+        yes_button.setText(i18n.tr("Yes, delete"))
 
         # Show the message box and get the response
         remove_reply = msg_box.exec()
@@ -554,8 +572,8 @@ After you've signed out, click <b>Try Again</b>.
         
             if not os.path.isfile(script_path):
                 QMessageBox.critical(
-                    self, "Error",
-                    f"Error. Podman container and volume have not been removed. Script not found: {script_path}",
+                    self, i18n.tr("Error"),
+                    i18n.tr("Error. Podman container and volume have not been removed. Script not found: {path}").format(path=script_path),
                     QMessageBox.StandardButton.Ok
                 )
                 return
@@ -579,15 +597,15 @@ After you've signed out, click <b>Try Again</b>.
                 if result.returncode == 0:
                     QMessageBox.information(
                         self,
-                        "Container removed",
-                        message or "LinOffice container removed.",
+                        i18n.tr("Container removed"),
+                        message or i18n.tr("LinOffice container removed."),
                         QMessageBox.StandardButton.Ok,
                     )
                 else:
                     QMessageBox.critical(
                         self,
-                        "Error",
-                        message or "Failed to remove the LinOffice container.",
+                        i18n.tr("Error"),
+                        message or i18n.tr("Failed to remove the LinOffice container."),
                         QMessageBox.StandardButton.Ok,
                     )
                 self.close()
@@ -613,8 +631,8 @@ After you've signed out, click <b>Try Again</b>.
         
             if not success:
                 QMessageBox.critical(
-                    self, "Error",
-                    "Error. Podman container and volume have not been removed. Could not load terminal.",
+                    self, i18n.tr("Error"),
+                    i18n.tr("Error. Podman container and volume have not been removed. Could not load terminal."),
                     QMessageBox.StandardButton.Ok
                 )
 
@@ -623,6 +641,7 @@ After you've signed out, click <b>Try Again</b>.
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    i18n.install_translators(app)
     wizard = Wizard()
     wizard.show()
     sys.exit(app.exec())

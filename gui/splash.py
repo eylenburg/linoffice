@@ -17,6 +17,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+_LIB_DIR = Path(__file__).resolve().parents[1] / "lib"
+if str(_LIB_DIR) not in sys.path:
+    sys.path.insert(0, str(_LIB_DIR))
+import i18n
+
 
 class SplashWindow(QWidget):
     def __init__(self, title: str, icon_path: Optional[str], status_file: Path):
@@ -25,7 +30,7 @@ class SplashWindow(QWidget):
         self.start_time = time.monotonic()
 
         self.setWindowTitle(title)
-        self.setFixedSize(360, 160)
+        self.setMinimumSize(360, 160)
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.WindowStaysOnTopHint
@@ -51,12 +56,12 @@ class SplashWindow(QWidget):
                 icon_label.setPixmap(pixmap)
                 layout.addWidget(icon_label)
 
-        self.status_label = QLabel("Starting Windows...")
+        self.status_label = QLabel(i18n.tr("Starting Windows..."))
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
 
-        self.elapsed_label = QLabel("Elapsed: 0s")
+        self.elapsed_label = QLabel(i18n.tr("Elapsed: {elapsed}s").format(elapsed=0))
         self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.elapsed_label.setStyleSheet("color: gray;")
         layout.addWidget(self.elapsed_label)
@@ -76,7 +81,7 @@ class SplashWindow(QWidget):
 
     def _update_elapsed(self):
         elapsed = int(time.monotonic() - self.start_time)
-        self.elapsed_label.setText(f"Elapsed: {elapsed}s")
+        self.elapsed_label.setText(i18n.tr("Elapsed: {elapsed}s").format(elapsed=elapsed))
 
     def _poll_status(self):
         try:
@@ -93,7 +98,7 @@ class SplashWindow(QWidget):
             return
 
         if text.startswith("ERROR:"):
-            self.status_label.setText(text[6:].strip() or "Something went wrong.")
+            self.status_label.setText(text[6:].strip() or i18n.tr("Something went wrong."))
             QTimer.singleShot(2500, QApplication.instance().quit)
             return
 
@@ -111,9 +116,11 @@ def main():
     icon_path = args.icon if args.icon and Path(args.icon).is_file() else None
 
     app = QApplication(sys.argv)
+    i18n.install_translators(app)
     app.setQuitOnLastWindowClosed(True)
 
     window = SplashWindow(args.title, icon_path, status_file)
+    window.adjustSize()
     window.show()
     # Center on the primary screen
     screen = app.primaryScreen()

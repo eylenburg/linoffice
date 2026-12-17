@@ -141,66 +141,66 @@
           <string>Scale for Office and the other RemoteApp windows. Whole numbers from 100 to 500. Store apps still use 100, 140, or 180.</string>
          </property>
          <property name="currentText">
-          <string>100%</string>
+          <string notr="true">100%</string>
          </property>
          <item>
           <property name="text">
-           <string>100%</string>
+           <string notr="true">100%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>125%</string>
+           <string notr="true">125%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>140%</string>
+           <string notr="true">140%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>150%</string>
+           <string notr="true">150%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>175%</string>
+           <string notr="true">175%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>180%</string>
+           <string notr="true">180%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>200%</string>
+           <string notr="true">200%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>225%</string>
+           <string notr="true">225%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>250%</string>
+           <string notr="true">250%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>300%</string>
+           <string notr="true">300%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>400%</string>
+           <string notr="true">400%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>500%</string>
+           <string notr="true">500%</string>
           </property>
          </item>
         </widget>
@@ -234,62 +234,62 @@
          </item>
          <item>
           <property name="text">
-           <string>100%</string>
+           <string notr="true">100%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>125%</string>
+           <string notr="true">125%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>140%</string>
+           <string notr="true">140%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>150%</string>
+           <string notr="true">150%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>175%</string>
+           <string notr="true">175%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>180%</string>
+           <string notr="true">180%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>200%</string>
+           <string notr="true">200%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>225%</string>
+           <string notr="true">225%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>250%</string>
+           <string notr="true">250%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>300%</string>
+           <string notr="true">300%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>400%</string>
+           <string notr="true">400%</string>
           </property>
          </item>
          <item>
           <property name="text">
-           <string>500%</string>
+           <string notr="true">500%</string>
           </property>
          </item>
         </widget>
@@ -316,12 +316,12 @@
        </item>
        <item>
         <property name="text">
-         <string>.</string>
+         <string notr="true">.</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>,</string>
+         <string notr="true">,</string>
         </property>
        </item>
       </widget>
@@ -346,37 +346,37 @@
        </item>
        <item>
         <property name="text">
-         <string>yyyy-mm-dd</string>
+         <string notr="true">yyyy-mm-dd</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>yyyy/mm/dd</string>
+         <string notr="true">yyyy/mm/dd</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>yyyy.mm.dd</string>
+         <string notr="true">yyyy.mm.dd</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>dd-mm-yyyy</string>
+         <string notr="true">dd-mm-yyyy</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>dd/mm/yyyy</string>
+         <string notr="true">dd/mm/yyyy</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>dd.mm.yyyy</string>
+         <string notr="true">dd.mm.yyyy</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>mm/dd/yyyy</string>
+         <string notr="true">mm/dd/yyyy</string>
         </property>
        </item>
       </widget>
@@ -384,6 +384,20 @@
     </layout>
    </item>
    <item row="12" column="0">
+    <layout class="QHBoxLayout" name="horizontalLayout_gui_language">
+     <item>
+      <widget class="QLabel" name="label_gui_language">
+       <property name="text">
+        <string>LinOffice language</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboBox_gui_language"/>
+     </item>
+    </layout>
+   </item>
+   <item row="13" column="0">
     <layout class="QHBoxLayout" name="horizontalLayout_9">
      <item>
       <widget class="QPushButton" name="pushButton_ok">

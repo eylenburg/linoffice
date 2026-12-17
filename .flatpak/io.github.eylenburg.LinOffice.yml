@@ -227,7 +227,11 @@ modules:
           install -m 0644 ".flatpak/icons/${size}.png" \
             "/app/share/icons/hicolor/${size}x${size}/apps/${app_id}.png"
         done
-        install -m 0644 .flatpak/io.github.eylenburg.LinOffice.metainfo.xml \
+        # Keep this file off the {app-id}.metainfo.xml name next to this
+        # yaml. flatpak-external-data-checker would then guess the last
+        # archive (FreeRDP) as the app and write its version into
+        # <releases>.
+        install -m 0644 .flatpak/linoffice.metainfo.xml \
           "/app/share/metainfo/${app_id}.metainfo.xml"
     sources:
       - type: dir

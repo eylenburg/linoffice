@@ -14,6 +14,17 @@
 RDP_SCALE="140"
 RDP_DESKTOP_SCALE="inherit"
 
+# [LINOFFICE GUI LANGUAGE]
+# NOTES:
+# - Language of the LinOffice windows (installer, main window, settings).
+# - Does not change the Office or Windows language.
+# DEFAULT VALUE: 'auto'
+# VALID VALUES:
+# - 'auto' (follow the system language)
+# - 'en' (English)
+# - a catalog code such as 'de'
+GUI_LANG="auto"
+
 # [MOUNTING REMOVABLE PATHS FOR FILES]
 # NOTES:
 # - By default, `udisks` (which you most likely have installed) uses /run/media for mounting removable devices.

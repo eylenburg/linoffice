@@ -25,6 +25,9 @@ Requirements:
 Click on Next to install Microsoft Office.
 </string>
      </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
      <property name="alignment">
       <set>Qt::AlignmentFlag::AlignCenter</set>
      </property>

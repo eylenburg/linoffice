@@ -73,6 +73,9 @@
      </item>
      <item>
       <widget class="QLabel" name="label_2">
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
        <property name="text">
         <string>FreeRDP options (may fix - or result in - graphical bugs):</string>
        </property>
@@ -110,6 +113,9 @@
          <horstretch>0</horstretch>
          <verstretch>0</verstretch>
         </sizepolicy>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
        </property>
        <property name="text">
         <string>Warning: any unsaved documents will be lost:</string>

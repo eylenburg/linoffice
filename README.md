@@ -27,6 +27,7 @@ The project utilises [Winapps](https://github.com/winapps-org/winapps), [Dockur/
 - [x] Automatic deletion of Office lock files (like `~$file.docx`)
 - [x] Force time sync in Windows after Linux host wakes up from sleep, to avoid time drift (time zone is always set to UTC for simplicity)
 - [x] Automatic detection of language, date format, thousand and decimal separator, currency symbol, keyboard layout etc
+- [x] Translations for the GUI
 - [x] Toggle settings such as display scaling (100% to 500%), auto-suspend on/off,  network on/off (to prevent Windows and Office from "phoning home") 
 - [x] Circumvent geo-blocking for the Office installation
 - [x] Install updates for Windows and Office
@@ -40,7 +41,6 @@ The project utilises [Winapps](https://github.com/winapps-org/winapps), [Dockur/
 
 ### Planned features
 
-- [ ] Translations for the GUI
 - [ ] AppImage
 
 
@@ -486,6 +486,8 @@ These are the files that are part of LinOffice and what they do. Paths are from 
 - `linoffice.sh`: Main script. Starts, resumes, or pauses the Podman container and runs the FreeRDP command for Office and the other Windows programs. Also implements `refresh-oem`, which copies the current OEM scripts into an existing virtual machine.
 - `uninstall.sh`: Asks before it deletes anything. Removes the application launchers, offers to remove packages listed in `installed_dependencies` when that file exists, offers to remove a Python virtual environment, offers to remove the `LinOffice` container and the `linoffice_data` volume, and offers to delete the data directory and a config directory that lives outside the application folder. It deletes the application folder unless that folder is a system location such as `/usr`, `/app`, or `/nix/store`.
 - `updater.py`: Compares `CURRENT_VERSION` with the latest non-draft, non-prerelease GitHub release and replaces the application files. It keeps an existing `compose.yaml`, `iso-source.yaml`, `linoffice.conf`, and `oem/registry/regional_settings.reg`. The Flatpak does not use this updater.
+- `lib/i18n.py`: Loads Qt translators for the GUI. Language comes from `GUI_LANG` in `linoffice.conf`, or from the system locale. Shell scripts stay in English.
+- `gui/i18n/`: Qt `.ts` sources and compiled `.qm` catalogs. Shipped languages: German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Polish, Russian, Swedish, Czech, Japanese, and Simplified Chinese.
 - `gui/linoffice.py`: Starts `gui/installer/installer.py` when setup is not finished, and `gui/mainwindow.py` when the `LinOffice` container exists and `setup_progress.log` contains `office_installed`. If those two facts disagree, it asks which one to open.
 - `gui/mainwindow.py`: The main window: Office launchers, settings, tools, troubleshooting, and the in-app updater.
 - `gui/splash.py`: Small window shown while the Windows container is starting. `linoffice.sh` launches it.
@@ -497,7 +499,16 @@ These are the files that are part of LinOffice and what they do. Paths are from 
 - `apps/word/`, `apps/excel/`, `apps/powerpoint/`, `apps/onenote/`, `apps/outlook/`: Each has `icon.svg` and `info.txt` (display name, Windows executable, categories, and MIME types) used to build the launchers.
 - `config/locale_lang.sh`: Copies `linoffice.conf.default` and seeds a missing `compose.yaml`, then writes the host language, region, and keyboard layout into the generated files. It does not edit the templates in place.
 - `config/compose.yaml.default`: Template for the Podman Compose file. The generated `compose.yaml` creates the Windows container. Users can change the Windows version, RAM, CPU, and disk size here before the first start.
-- `config/linoffice.conf.default`: Template for LinOffice settings. The generated `linoffice.conf` is read by `linoffice.sh` for auto-pause, keyboard layout, display scaling (100 to 500, with an optional separate scale for the full Windows desktop), and extra FreeRDP flags. An existing file is kept on update. A missing desktop scale follows the display scale.
+- `config/linoffice.conf.default`: Template for LinOffice settings. The generated `linoffice.conf` is read by `linoffice.sh` for auto-pause, keyboard layout, display scaling (100 to 500, with an optional separate scale for the full Windows desktop), extra FreeRDP flags, and `GUI_LANG` for the LinOffice windows. An existing file is kept on update. A missing desktop scale follows the display scale. A missing `GUI_LANG` follows the system language.
+
+To refresh GUI translation catalogs after changing strings:
+
+```bash
+pyside6-lupdate gui/*.py gui/*.ui gui/installer/*.py gui/installer/*.ui lib/i18n.py -ts gui/i18n/linoffice.ts gui/i18n/linoffice_*.ts
+pyside6-lrelease gui/i18n/linoffice_*.ts
+```
+
+The GUI loads `gui/i18n/linoffice_<lang>.qm` when that file exists, and otherwise reads the `.ts` XML catalog.
 - `config/locale_reg.sh`: Reads decimal and thousand separators, the currency symbol, and the date format from the host, and writes `oem/registry/regional_settings.reg` in the config directory. `install.bat` imports that file inside Windows.
 - `config/languages.csv`: Keyboard layouts. The first column is the FreeRDP layout code.
 - `config/oem/install.bat`: Runs once at the end of the Windows installation, before the desktop is shown. Imports `linoffice.reg` for the system, and `regional_settings.reg` plus `explorer_settings.reg` for the default user. Copies `NetProfileCleanup.ps1` and `TimeSync.ps1` to the Windows directory and creates scheduled tasks for them. Sets the time zone to UTC, runs Win11Debloat, schedules `InstallOffice.ps1` for the next logon, turns on a one-time automatic logon, and reboots.
@@ -515,7 +526,7 @@ These are the files that are part of LinOffice and what they do. Paths are from 
 - `config/oem/registry/explorer_settings.reg`: File Explorer settings, including showing file extensions. Applied by `install.bat` to the default user.
 - `config/oem/registry/linoffice.reg`: Windows settings such as allowing any program to run as a RemoteApp, disabling automatic logon, allowing long paths, and stopping Windows Update from rebooting the machine. Applied by `install.bat`.
 - `.flatpak/io.github.eylenburg.LinOffice.yml`: Flatpak manifest. It bundles FreeRDP, podman-compose, and PySide6, and calls Podman on the host.
-- `.flatpak/io.github.eylenburg.LinOffice.metainfo.xml`: AppStream metadata for the Flatpak.
+- `.flatpak/linoffice.metainfo.xml`: AppStream metadata for the Flatpak. The file is not named `{app-id}.metainfo.xml` next to the yaml, so the Flatpak dependency checker does not treat FreeRDP version bumps as LinOffice releases.
 - `.flatpak/io.github.eylenburg.LinOffice.flatpakref`: One-step install file. The publish workflow writes it from the signing key and publishes it at `https://eylenburg.github.io/linoffice/io.github.eylenburg.LinOffice.flatpakref`. It names the app, the `master` branch, and that repository.
 - `.flatpak/install.html`: Page linked from the install buttons. The publish workflow copies it to `https://eylenburg.github.io/linoffice/install.html`. That page sends the browser to `flatpak+https://` for the `.flatpakref`, which Discover and GNOME Software open directly.
 - `.flatpak/icons/`: Icons exported with the Flatpak.
@@ -538,7 +549,7 @@ These are the files that are part of LinOffice and what they do. Paths are from 
 
 Before tagging a new release:
 - **updater.py**: `CURRENT_VERSION` needs to be updated
-- **.flatpak/io.github.eylenburg.LinOffice.metainfo.xml**: `<release />` tag needs to be updated
+- **.flatpak/linoffice.metainfo.xml**: `<release />` tag needs to be updated. List LinOffice versions only.
 
 The Flatpak build copies this repository as it is. LinOffice itself has no version pin in the manifest. Bundled dependencies stay on the files already listed in `.flatpak/io.github.eylenburg.LinOffice.yml` until their `url` and `sha256` change. Update those two fields together when you want a newer bundle. For a PyPI file, copy `url` and `digests.sha256` from `https://pypi.org/pypi/<project>/<version>/json`. For FreeRDP, use the GitHub release tarball and the sha256 of that file.
 

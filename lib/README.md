@@ -1,6 +1,6 @@
 # Path helpers
 
-`paths.sh` and `paths.py` are the only place that decides where LinOffice reads and writes.
+`paths.sh` and `paths.py` are the only place that decides where LinOffice reads and writes. `i18n.py` loads GUI translations from `gui/i18n/`.
 
 | Variable | Role | New install | Existing install |
 |---|---|---|---|
