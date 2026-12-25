@@ -211,13 +211,14 @@ fi
 
 # Function to display usage information
 print_usage() {
-    print_info "Usage: $0 [--desktop] [--firstrun] [--installoffice] [--healthcheck] [--refresh-oem]"
+    print_info "Usage: $0 [--desktop] [--firstrun] [--installoffice] [--healthcheck] [--refresh-oem] [--iso download|PATH]"
     print_info "Options:"
     print_info " (no flag)     Run the installation script from the beginning"
     print_info "  --desktop    Only recreate the desktop files (.desktop launchers)"
     print_info "  --firstrun   Force RDP and Office installation checks"
     print_info "  --installoffice   Only run the Office installation script script (in case the Windows installation has finished but Office is not installed)"
     print_info "  --healthcheck   Check that Podman is available, required programs are present, and the container is healthy"
+    print_info "  --iso download|PATH   Download Windows, or use this ISO file, without asking"
     print_info "  --refresh-oem   Copy OEM scripts into an existing Windows VM (does not reinstall Windows)"
     exit 1
 }
@@ -241,6 +242,14 @@ while [[ $# -gt 0 ]]; do
             HEALTHCHECK=true
             shift
             ;;            
+        --iso)
+            if [[ -z "${2:-}" ]]; then
+                print_error "--iso needs \"download\" or the path of a Windows ISO."
+                exit 1
+            fi
+            export LINOFFICE_ISO="$2"
+            shift 2
+            ;;
         --help)
             print_usage
             ;;
