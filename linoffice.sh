@@ -1465,6 +1465,8 @@ $timeSync = Join-Path $src "TimeSync.ps1"
 if (Test-Path $timeSync) {
     Copy-Item -Path $timeSync -Destination (Join-Path $env:windir "TimeSync.ps1") -Force
 }
+# Same value as in registry\linoffice.reg. Takes effect after Windows restarts.
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" -Name "fDisableAutoReconnect" -Type DWord -Value 1
 Write-Output "oem refresh done"
 exit 0
 EOF
