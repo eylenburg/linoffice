@@ -1388,6 +1388,10 @@ function waCheckIdle() {
             sleep $TIME_INTERVAL
             TIME_ELAPSED=$((TIME_ELAPSED + TIME_INTERVAL))
         done
+        # An app may have been opened during the last interval.
+        if ls "$APPDATA_PATH"/FreeRDP_Process_*.cproc &>/dev/null; then
+            SUSPEND_WINDOWS=0
+        fi
     fi
 
     # Hibernate/Pause Windows.
