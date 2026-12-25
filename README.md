@@ -280,7 +280,7 @@ After that, `linoffice` means the same thing as `./linoffice.sh`.
 - `./linoffice.sh --startcontainer`: start the Windows container and do nothing else
 - `./linoffice.sh --stopcontainer`: shut the Windows container down and leave its data in place
 - `./linoffice.sh cleanup [--full|--reset]`: delete Office lock files (such as `~$file.xlsx`) in the home folder and on removable media; `--full` deletes them regardless of age, `--reset` resets the last-cleanup timestamp
-- `./linoffice.sh refresh-oem`: copy the current OEM scripts into an existing Windows virtual machine (`C:\OEM`, and `TimeSync.ps1` into the Windows directory) without reinstalling Windows
+- `./linoffice.sh refresh-oem`: copy the current OEM scripts into an existing Windows virtual machine (`C:\OEM`, and `TimeSync.ps1` into the Windows directory) without reinstalling Windows. Also turns off the auto-reconnect cookie, which needs a Windows restart (`./linoffice.sh --stopcontainer`, then `--startcontainer`)
 
 **setup.sh**
 
