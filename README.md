@@ -288,6 +288,7 @@ After that, `linoffice` means the same thing as `./linoffice.sh`.
 - `./setup.sh --firstrun`: run the RDP and Office checks again, after the Windows virtual machine has finished installing
 - `./setup.sh --installoffice`: only run the Office installation script, when Windows is installed but Office is not
 - `./setup.sh --healthcheck`: check that Podman is available, the required programs are present, and the container is healthy (the window has a button for this)
+- `./setup.sh --iso download` or `./setup.sh --iso /path/to/windows.iso`: run the full setup without the question about the Windows ISO, e.g. from a script or over SSH
 - `./setup.sh --refresh-oem`: same as `./linoffice.sh refresh-oem`
 
 </details>

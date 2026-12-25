@@ -52,7 +52,7 @@ def terminal_path(value: str) -> str:
 
 def choose_terminal() -> dict[str, str]:
     if not sys.stdin.isatty():
-        raise ValueError("An interactive terminal is required to select the Windows ISO.")
+        raise ValueError("No terminal to ask for the Windows ISO. Use --iso download or --iso PATH.")
     while True:
         choice = input("Windows installation source: [1] Download VERSION (default), [2] Local ISO: ").strip()
         if choice in ("", "1"):
@@ -87,6 +87,12 @@ def choose_gui() -> dict[str, str]:
     if not line:
         raise ValueError("ISO selection was cancelled.")
     return parse_selection(line, "Invalid ISO selection from the installer.", "ISO selection was cancelled.")
+
+
+def choose_option(value: str) -> dict[str, str]:
+    if value == "download":
+        return {"mode": "download"}
+    return {"mode": "local", "path": local_path(value)}
 
 
 def write_source(content: str) -> None:
@@ -176,7 +182,8 @@ def main() -> None:
         print("Existing container detected; keeping its Windows ISO source.")
         print("Keep a mounted local ISO accessible until the initial setup completes.")
         return
-    if SOURCE_FILE.exists():
+    option = os.environ.get("LINOFFICE_ISO")
+    if SOURCE_FILE.exists() and not option:
         content = SOURCE_FILE.read_text(encoding="utf-8")
         header = content.split("\n", 1)[0]
         if not header.startswith(HEADER):
@@ -196,7 +203,12 @@ def main() -> None:
     if "--quickstart" in sys.argv and legacy_resume():
         print("Existing setup detected; keeping its Windows ISO source.")
         return
-    selection = choose_gui() if os.environ.get("LINOFFICE_ISO_UI") == "gui" else choose_terminal()
+    if option:
+        selection = choose_option(option)
+    elif os.environ.get("LINOFFICE_ISO_UI") == "gui":
+        selection = choose_gui()
+    else:
+        selection = choose_terminal()
     save_selection(selection)
     print("Windows ISO source saved.")
 
