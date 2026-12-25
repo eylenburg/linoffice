@@ -1,5 +1,7 @@
 [Desktop Entry]
 Name=Powerpoint
+GenericName=Microsoft PowerPoint
+Keywords=Microsoft PowerPoint;MS PowerPoint;Microsoft Office;pptx;
 Exec=/PATH/linoffice.sh powerpoint %F
 Terminal=false
 Type=Application

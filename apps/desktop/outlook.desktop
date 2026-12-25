@@ -1,5 +1,7 @@
 [Desktop Entry]
 Name=Outlook
+GenericName=Microsoft Outlook
+Keywords=Microsoft Outlook;MS Outlook;Microsoft Office;
 Exec=/PATH/linoffice.sh outlook %F
 Terminal=false
 Type=Application

@@ -1,5 +1,7 @@
 [Desktop Entry]
 Name=Word
+GenericName=Microsoft Word
+Keywords=Microsoft Word;MS Word;Microsoft Office;docx;
 Exec=/PATH/linoffice.sh word %F
 Terminal=false
 Type=Application

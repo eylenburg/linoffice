@@ -1,5 +1,7 @@
 [Desktop Entry]
 Name=OneNote
+GenericName=Microsoft OneNote
+Keywords=Microsoft OneNote;MS OneNote;Microsoft Office;
 Exec=/PATH/linoffice.sh onenote %F
 Terminal=false
 Type=Application

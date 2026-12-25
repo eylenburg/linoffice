@@ -1,5 +1,7 @@
 [Desktop Entry]
 Name=Excel
+GenericName=Microsoft Excel
+Keywords=Microsoft Excel;MS Excel;Microsoft Office;xlsx;
 Exec=/PATH/linoffice.sh excel %F
 Terminal=false
 Type=Application
