@@ -1397,9 +1397,10 @@ function check_available() {
 			RDP_REACHED_SERVER=true
 		fi
 
-		# Success when user logoff detected
-		if echo "$output" | grep -q "ERRINFO_LOGOFF_BY_USER"; then
-			print_success "RDP server is available (user logoff detected)"
+		# Success when tsdiscon ended the session. Newer FreeRDP versions report
+		# it as RPC_INITIATED_DISCONNECT_BY_USER instead of LOGOFF_BY_USER.
+		if echo "$output" | grep -qE "ERRINFO_(LOGOFF|RPC_INITIATED_DISCONNECT)_BY_USER"; then
+			print_success "RDP server is available (session ended by tsdiscon)"
 			print_info "Used command: $cmd_str ${cmd_args[*]}"
 			return 0   
 		fi
