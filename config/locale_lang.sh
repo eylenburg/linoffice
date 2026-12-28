@@ -32,8 +32,11 @@ function detect_keyboard_layout() {
     fi
 
     # localectl detection (Wayland or fallback)
-    if command -v localectl &>/dev/null; then
-        layout_localectl="$(localectl status 2>/dev/null | awk -F: '/X11 Layout/ {gsub(/^[ \t]+/, "", $2); print $2}' | cut -d',' -f1)"
+    # The Flatpak runtime has no localectl, so ask the host's.
+    local localectl_cmd=(localectl)
+    [[ -n "${FLATPAK_ID:-}" ]] && localectl_cmd=(flatpak-spawn --host localectl)
+    if command -v "${localectl_cmd[0]}" &>/dev/null; then
+        layout_localectl="$("${localectl_cmd[@]}" status 2>/dev/null | awk -F: '/X11 Layout/ {gsub(/^[ \t]+/, "", $2); print $2}' | cut -d',' -f1)"
     fi
 
     # KDE detection (Plasma 5 or 6)
