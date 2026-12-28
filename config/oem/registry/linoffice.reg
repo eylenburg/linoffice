@@ -8,6 +8,10 @@ Windows Registry Editor Version 5.00
     [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services]
     "fAllowUnlistedRemotePrograms"=dword:00000001
 
+    ; Do not send the auto-reconnect cookie. When the client misses its renewal, e.g. while the host sleeps,
+    ; Windows rejects every reconnect with the old one. Without a cookie, FreeRDP reconnects with the login.
+    "fDisableAutoReconnect"=dword:00000001
+
     ; Disable automatic administrator logon at startup
     [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon]
     "AutoAdminLogon"="0"
